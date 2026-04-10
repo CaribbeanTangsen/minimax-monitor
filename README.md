@@ -15,6 +15,8 @@
 
 ## 快速开始
 
+> 建议将项目克隆到/opt 否则请修改minimax-monitor.service 中的脚本地址
+
 ### 1. 安装依赖
 
 ```bash
@@ -30,8 +32,25 @@ cp config.py.example config.py
 
 ### 3. 启动服务
 
+**方式一：直接运行**
 ```bash
 uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+```
+
+**方式二：使用启动脚本**
+```bash
+./start.sh
+```
+
+**方式三：systemd 服务（Linux）**
+
+1. 编辑 `minimax-monitor.service`，修改 `WorkingDirectory` 和 `ExecStart` 路径
+2. 复制到系统服务目录：
+```bash
+sudo cp minimax-monitor.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable minimax-monitor
+sudo systemctl start minimax-monitor
 ```
 
 ### 4. 打开浏览器
@@ -42,13 +61,15 @@ uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 
 ```
 .
-├── main.py              # FastAPI 后端
-├── config.py            # API 密钥配置（需从 config.py.example 创建）
-├── config.py.example    # 配置文件模板
+├── main.py                   # FastAPI 后端
+├── config.py                 # API 密钥配置（需从 config.py.example 创建）
+├── config.py.example         # 配置文件模板
+├── start.sh                  # 启动脚本
+├── minimax-monitor.service   # systemd 服务文件（Linux）
 ├── templates/
-│   └── index.html       # Dashboard 前端页面
+│   └── index.html            # Dashboard 前端页面
 └── static/
-    └── style.css        # 样式文件
+    └── style.css             # 样式文件
 ```
 
 ## API 接口
