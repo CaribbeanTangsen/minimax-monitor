@@ -14,11 +14,13 @@ app = FastAPI(title="MiniMax Usage Dashboard")
 # API Configuration
 API_URL = "https://www.minimaxi.com/v1/api/openplatform/coding_plan/remains"
 
-# Load API key from config.py
-try:
-    from config import API_KEY
-except ImportError:
-    raise RuntimeError("config.py not found. Please copy config.py.example to config.py and set your API_KEY.")
+# Load API key from environment variable or config.py
+API_KEY = os.environ.get("API_KEY")
+if not API_KEY:
+    try:
+        from config import API_KEY
+    except ImportError:
+        raise RuntimeError("API_KEY not set in environment and config.py not found.")
 
 # Mount static files and templates
 app.mount("/static", StaticFiles(directory="static"), name="static")

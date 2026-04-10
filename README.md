@@ -25,6 +25,12 @@ pip install -r requirements.txt
 
 ### 2. 配置 API Key
 
+**方式一：环境变量（推荐，用于 Docker）**
+```bash
+export API_KEY="your-api-key-here"
+```
+
+**方式二：配置文件**
 ```bash
 cp config.py.example config.py
 # 编辑 config.py，填入你的 API Key
@@ -53,6 +59,16 @@ sudo systemctl enable minimax-monitor
 sudo systemctl start minimax-monitor
 ```
 
+**方式四：Docker**
+
+```bash
+# 构建镜像
+docker build -t minimax-monitor .
+
+# 运行容器
+docker run -d -p 8000:8000 -e API_KEY="your-api-key-here" minimax-monitor
+```
+
 ### 4. 打开浏览器
 
 访问 http://localhost:8000
@@ -64,6 +80,7 @@ sudo systemctl start minimax-monitor
 ├── main.py                   # FastAPI 后端
 ├── config.py                 # API 密钥配置（需从 config.py.example 创建）
 ├── config.py.example         # 配置文件模板
+├── Dockerfile                # Docker 部署文件
 ├── start.sh                  # 启动脚本
 ├── minimax-monitor.service   # systemd 服务文件（Linux）
 ├── templates/
@@ -80,6 +97,19 @@ sudo systemctl start minimax-monitor
 | `/api/usage` | GET | 返回所有模型的用量数据 JSON |
 
 ## 配置说明
+
+API Key 可以通过环境变量或配置文件设置：
+
+**方式一：环境变量（优先，推荐用于 Docker）**
+```bash
+export API_KEY="your-api-key-here"
+```
+
+**方式二：配置文件**
+```bash
+cp config.py.example config.py
+# 编辑 config.py，填入你的 API Key
+```
 
 `config.py` 内容：
 
