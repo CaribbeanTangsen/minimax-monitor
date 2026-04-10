@@ -62,8 +62,31 @@
             return '#22c55e';
         }
 
+        function formatLocalTime(utcString) {
+            const date = new Date(utcString);
+            return date.toLocaleTimeString('zh-CN', {
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: false
+            });
+        }
+
+        function formatLocalDate(utcString) {
+            const date = new Date(utcString);
+            return date.toLocaleString('zh-CN', {
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: false
+            });
+        }
+
         function renderCards(data) {
-            document.getElementById('updateTime').textContent = data.updated_at;
+            document.getElementById('updateTime').textContent = formatLocalTime(data.updated_at);
 
             const container = document.getElementById('cardsContainer');
             if (!data.models || data.models.length === 0) {
@@ -146,7 +169,7 @@
                         ` : ''}
 
                         <div class="card-footer">
-                            <span class="time-range">周期: ${model.interval_start} ~ ${model.interval_end}</span>
+                            <span class="time-range">周期: ${formatLocalDate(model.interval_start)} ~ ${formatLocalDate(model.interval_end)}</span>
                         </div>
                     </div>
                 `;

@@ -1,6 +1,6 @@
 import os
 import requests
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Dict, Any
 
 from fastapi import FastAPI, HTTPException
@@ -47,7 +47,7 @@ class UsageResponse(BaseModel):
 
 
 def format_timestamp(ms: int) -> str:
-    return datetime.fromtimestamp(ms / 1000).strftime("%Y-%m-%d %H:%M:%S")
+    return datetime.fromtimestamp(ms / 1000, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def fetch_usage() -> Dict[str, Any]:
@@ -92,7 +92,7 @@ async def get_usage():
         models = parse_model_data(data)
         return UsageResponse(
             models=models,
-            updated_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            updated_at=datetime.now(tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         )
     except requests.exceptions.RequestException as e:
         raise HTTPException(status_code=500, detail=f"API request failed: {str(e)}")
