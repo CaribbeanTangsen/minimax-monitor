@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-This is a Python CLI tool that monitors MiniMax API usage quotas in real-time. It polls the MiniMax API every 3 seconds and displays remaining quota for MiniMax-M* models with visual progress bars.
+A real-time MiniMax API usage monitoring dashboard with an elegant web UI.
 
 ## Running
 
@@ -12,24 +12,41 @@ This is a Python CLI tool that monitors MiniMax API usage quotas in real-time. I
 # Install dependencies
 pip install -r requirements.txt
 
-# Run the monitor
-python main.py
-```
+# Start the server
+uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 
-**Note:** The API key is hardcoded in `main.py`. Create a `config.py` file (gitignored) to override it:
-```python
-API_KEY = 'your-key-here'
+# Open in browser
+open http://localhost:8000
 ```
 
 ## Architecture
 
-- `main.py` - Single-file application with:
-  - `fetch_usage()` - Calls MiniMax API to get quota data
-  - `filter_minimax_m_star()` - Filters response to MiniMax-M* models only
-  - `display_usage()` - Renders TUI with ANSI-colored progress bars
-  - `main()` - Event loop that refreshes every 3 seconds
+```
+main.py              # FastAPI backend, serves /api/usage endpoint
+templates/
+  index.html         # Web dashboard (Jinja2 template)
+static/
+  style.css          # Dark theme CSS
+```
 
-## Key Files
+### API Endpoints
 
-- `main.py` - Entry point
-- `requirements.txt` - Dependencies (only `requests`)
+- `GET /` - Returns the web dashboard HTML
+- `GET /api/usage` - Returns JSON with all model usage data
+- `GET /static/{file}` - Serves static assets
+
+### Configuration
+
+Create `config.py` from `config.py.example`:
+```python
+API_KEY = "your-api-key-here"
+```
+
+### Data Model
+
+Each model in `/api/usage` response contains:
+- `model_name` - Model identifier
+- `current_interval_total/usage/remain` - Current billing interval stats
+- `current_weekly_total/usage/remain` - Current week stats
+- `interval_start/end` - Interval time range
+- `weekly_start/end` - Week time range

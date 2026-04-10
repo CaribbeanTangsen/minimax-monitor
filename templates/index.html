@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MiniMax 用量监控</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <div class="header-content">
+                <h1>MiniMax <span class="highlight">用量监控</span></h1>
+                <p class="subtitle">实时追踪 API 调用额度</p>
+            </div>
+            <div class="update-info">
+                <span class="update-label">最后更新</span>
+                <span class="update-time" id="updateTime">--:--:--</span>
+            </div>
+        </header>
+
+        <main class="cards-grid" id="cardsContainer">
+            <div class="loading">
+                <div class="spinner"></div>
+                <p>加载中...</p>
+            </div>
+        </main>
+
+        <footer class="footer">
+            <p>每 <span class="highlight">5</span> 秒自动刷新
+        </footer>
+    </div>
+
+    <script>
+        const POLL_INTERVAL = 5000;
+
+        async function fetchUsage() {
+            try {
+                const response = await fetch('/api/usage');
+                if (!response.ok) throw new Error('API error');
+                const data = await response.json();
+                renderCards(data);
+            } catch (error) {
+                console.error('Fetch error:', error);
+                document.getElementById('cardsContainer').innerHTML = `
+                    <div class="error">
+                        <p>加载失败，请检查网络连接</p>
+                    </div>
+                `;
+            }
+        }
+
+        function getProgressColor(percent) {
+            if (percent >= 80) return { start: '#ef4444', end: '#dc2626' };
+            return { start: '#22c55e', end: '#16a34a' };
+        }
+
+        function getProgressTextColor(percent) {
+            if (percent >= 80) return '#ef4444';
+            return '#22c55e';
+        }
+
+        function renderCards(data) {
+            document.getElementById('updateTime').textContent = data.updated_at;
+
+            const container = document.getElementById('cardsContainer');
+            if (!data.models || data.models.length === 0) {
+                container.innerHTML = '<div class="empty"><p>暂无数据</p></div>';
+                return;
+            }
+
+            container.innerHTML = data.models.map(model => {
+                const intervalPercent = model.current_interval_total > 0
+                    ? (model.current_interval_remain / model.current_interval_total * 100)
+                    : 0;
+                const weeklyPercent = model.current_weekly_total > 0
+                    ? (model.current_weekly_remain / model.current_weekly_total * 100)
+                    : 0;
+
+                const intervalColors = getProgressColor(intervalPercent);
+                const weeklyColors = getProgressColor(weeklyPercent);
+
+                const hasUsage = model.current_weekly_total > 0 || model.current_interval_total > 0;
+
+                if (!hasUsage) {
+                    return `
+                        <div class="card card-inactive">
+                            <div class="card-header">
+                                <h2 class="model-name">${model.model_name}</h2>
+                                <span class="badge">无额度</span>
+                            </div>
+                            <div class="usage-section">
+                                <div class="usage-label">
+                                    <span>本周</span>
+                                    <span class="usage-value">--</span>
+                                </div>
+                                <div class="progress-bar">
+                                    <div class="progress-fill" style="width: 0%; background: var(--text-muted)"></div>
+                                </div>
+                                <div class="usage-detail">
+                                    <span>该模型本周暂无额度</span>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                return `
+                    <div class="card">
+                        <div class="card-header">
+                            <h2 class="model-name">${model.model_name}</h2>
+                        </div>
+
+                        ${model.current_interval_total > 0 ? `
+                        <div class="usage-section">
+                            <div class="usage-label">
+                                <span>本周期</span>
+                                <span class="usage-value">${intervalPercent.toFixed(1)}%</span>
+                            </div>
+                            <div class="progress-bar">
+                                <div class="progress-fill" style="width: ${intervalPercent}%; background: linear-gradient(90deg, ${intervalColors.start}, ${intervalColors.end})"></div>
+                            </div>
+                            <div class="usage-detail">
+                                <span>使用: <strong>${model.current_interval_remain.toLocaleString()}</strong></span>
+                                <span>总计: <strong>${model.current_interval_total.toLocaleString()}</strong></span>
+                            </div>
+                        </div>
+                        ` : ''}
+
+                        ${model.current_weekly_total > 0 ? `
+                        <div class="usage-section">
+                            <div class="usage-label">
+                                <span>本周</span>
+                                <span class="usage-value" style="color: ${getProgressTextColor(weeklyPercent)}">${weeklyPercent.toFixed(1)}%</span>
+                            </div>
+                            <div class="progress-bar">
+                                <div class="progress-fill" style="width: ${weeklyPercent}%; background: linear-gradient(90deg, ${weeklyColors.start}, ${weeklyColors.end})"></div>
+                            </div>
+                            <div class="usage-detail">
+                                <span>使用: <strong>${model.current_weekly_remain.toLocaleString()}</strong></span>
+                                <span>总计: <strong>${model.current_weekly_total.toLocaleString()}</strong></span>
+                            </div>
+                        </div>
+                        ` : ''}
+
+                        <div class="card-footer">
+                            <span class="time-range">周期: ${model.interval_start} ~ ${model.interval_end}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Initial fetch
+        fetchUsage();
+
+        // Auto-refresh
+        setInterval(fetchUsage, POLL_INTERVAL);
+    </script>
+</body>
+</html>

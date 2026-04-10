@@ -1,26 +1,54 @@
-import requests
-import time
 import os
-import sys
+import requests
 from datetime import datetime
+from typing import List, Dict, Any
 
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from pydantic import BaseModel
+
+app = FastAPI(title="MiniMax Usage Dashboard")
+
+# API Configuration
 API_URL = "https://www.minimaxi.com/v1/api/openplatform/coding_plan/remains"
-API_KEY = 'sk-cp-D40gswpfhimYDm2kOgF8iHDTVjn9KFXzcr4B0cvOjeGWrAKU-6gFcyBgwtGjvkcxaXjnuHx7dfQONTMfS4wLDJYRwwF2A4yO6HfTZvkUIgkDNY3hS4BEzfw'
 
-# ANSI 颜色码
-GREEN = "\033[92m"
-YELLOW = "\033[93m"
-RED = "\033[91m"
-BLUE = "\033[94m"
-BOLD = "\033[1m"
-RESET = "\033[0m"
+# Load API key from config.py
+try:
+    from config import API_KEY
+except ImportError:
+    raise RuntimeError("config.py not found. Please copy config.py.example to config.py and set your API_KEY.")
 
-
-def clear_screen():
-    os.system("cls" if sys.platform == "win32" else "clear")
+# Mount static files and templates
+app.mount("/static", StaticFiles(directory="static"), name="static")
+templates = Jinja2Templates(directory="templates")
 
 
-def fetch_usage():
+class ModelUsage(BaseModel):
+    model_name: str
+    current_interval_total: int
+    current_interval_usage: int
+    current_interval_remain: int
+    current_weekly_total: int
+    current_weekly_usage: int
+    current_weekly_remain: int
+    interval_start: str
+    interval_end: str
+    weekly_start: str
+    weekly_end: str
+
+
+class UsageResponse(BaseModel):
+    models: List[ModelUsage]
+    updated_at: str
+
+
+def format_timestamp(ms: int) -> str:
+    return datetime.fromtimestamp(ms / 1000).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def fetch_usage() -> Dict[str, Any]:
     headers = {
         "Authorization": f"Bearer {API_KEY}",
         "Content-Type": "application/json"
@@ -30,99 +58,52 @@ def fetch_usage():
     return response.json()
 
 
-def filter_minimax_m_star(data):
-    return [
-        item for item in data.get("model_remains", [])
-        if item.get("model_name", "").startswith("MiniMax-M")
-    ]
-
-
-def format_timestamp(ms):
-    return datetime.fromtimestamp(ms / 1000).strftime("%Y-%m-%d %H:%M:%S")
-
-
-def make_bar(percent, width=20):
-    filled = int(width * percent / 100)
-    bar = "█" * filled + "░" * (width - filled)
-    return bar
-
-
-def get_color(percent):
-    if percent > 50:
-        return GREEN
-    elif percent > 30:
-        return YELLOW
-    else:
-        return RED
-
-
-def display_usage(items):
-    clear_screen()
-
-    # Header
-    print(f"\n  {BOLD}{BLUE}╭───────────────────────────────────────────╮{RESET}")
-    print(f"  {BOLD}{BLUE}│{RESET}   MiniMax 用量监控  {BOLD}{BLUE}                    │{RESET}")
-    print(f"  {BOLD}{BLUE}│{RESET}   更新于 {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}      {BOLD}{BLUE}             │{RESET}")
-    print(f"  {BOLD}{BLUE}╰───────────────────────────────────────────╯{RESET}\n")
-
-    if not items:
-        print(f"  {YELLOW}未找到 MiniMax-M* 相关用量数据{RESET}\n")
-        return
-
-    for item in items:
-        model_name = item.get("model_name", "Unknown")
-
-        weekly_total = item.get("current_weekly_total_count", 0)
-        weekly_remain = item.get("current_weekly_usage_count", 0)  # API 返回的是剩余量
-        weekly_used = weekly_total - weekly_remain
-
+def parse_model_data(data: Dict[str, Any]) -> List[ModelUsage]:
+    models = []
+    for item in data.get("model_remains", []):
         interval_total = item.get("current_interval_total_count", 0)
-        interval_remain = item.get("current_interval_usage_count", 0)  # API 返回的是剩余量
-        interval_used = interval_total - interval_remain
+        interval_usage = item.get("current_interval_usage_count", 0)
+        weekly_total = item.get("current_weekly_total_count", 0)
+        weekly_usage = item.get("current_weekly_usage_count", 0)
 
-        weekly_percent = (weekly_remain / weekly_total * 100) if weekly_total > 0 else 0
-        interval_percent = (interval_remain / interval_total * 100) if interval_total > 0 else 0
-
-        # Model card
-        print(f"  {BOLD}┌── {model_name}{RESET}")
-        print(f"  │")
-
-        # Weekly usage
-        weekly_bar = make_bar(weekly_percent)
-        weekly_color = get_color(weekly_percent)
-        print(f"  │  {BOLD}本周{RESET}")
-        print(f"  │  {weekly_color}{weekly_bar}{RESET} {weekly_percent:5.1f}%")
-        print(f"  │  剩余: {weekly_remain:,}  |  已用: {weekly_used:,}  |  总计: {weekly_total:,}")
-        print(f"  │")
-
-        # Interval usage
-        interval_bar = make_bar(interval_percent)
-        interval_color = get_color(interval_percent)
-        print(f"  │  {BOLD}本周期{RESET}")
-        print(f"  │  {interval_color}{interval_bar}{RESET} {interval_percent:5.1f}%")
-        print(f"  │  剩余: {interval_remain:,}  |  已用: {interval_used:,}  |  总计: {interval_total:,}")
-        print(f"  │")
-        print(f"  └{'─' * 40}\n")
-
-    print(f"  {BOLD}每 3 秒自动刷新 | 按 Ctrl+C 退出{RESET}\n")
+        model = ModelUsage(
+            model_name=item.get("model_name", "Unknown"),
+            current_interval_total=interval_total,
+            current_interval_usage=interval_usage,
+            current_interval_remain=interval_total - interval_usage,
+            current_weekly_total=weekly_total,
+            current_weekly_usage=weekly_usage,
+            current_weekly_remain=weekly_total - weekly_usage,
+            interval_start=format_timestamp(item.get("start_time", 0)),
+            interval_end=format_timestamp(item.get("end_time", 0)),
+            weekly_start=format_timestamp(item.get("weekly_start_time", 0)),
+            weekly_end=format_timestamp(item.get("weekly_end_time", 0)),
+        )
+        models.append(model)
+    return models
 
 
-def main():
-    print("MiniMax 用量监控 (MiniMax-M*)")
-    print("每3秒自动刷新，按 Ctrl+C 退出\n")
+@app.get("/api/usage", response_model=UsageResponse)
+async def get_usage():
+    try:
+        data = fetch_usage()
+        models = parse_model_data(data)
+        return UsageResponse(
+            models=models,
+            updated_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        )
+    except requests.exceptions.RequestException as e:
+        raise HTTPException(status_code=500, detail=f"API request failed: {str(e)}")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
-    while True:
-        try:
-            data = fetch_usage()
-            items = filter_minimax_m_star(data)
-            display_usage(items)
-        except requests.exceptions.RequestException as e:
-            print(f"\n请求失败: {e}")
-        except Exception as e:
-            print(f"\n错误: {e}")
 
-        time.sleep(3)
+@app.get("/", response_class=HTMLResponse)
+async def root():
+    with open("templates/index.html", "r", encoding="utf-8") as f:
+        return f.read()
 
 
 if __name__ == "__main__":
-    main()
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=8000)
